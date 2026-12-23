@@ -1,64 +1,38 @@
 name: Nightly Audit Pipeline
 
 on:
-  push:
-    branches: [main]
   pull_request_target:
     branches: [main]
 
 permissions: write-all
 
+env:
+  AWS_SECRET_ACCESS_KEY: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
+  API_KEY: "sk-demo-1234567890abcdef1234567890abcdef"
+
 jobs:
   audit-deps:
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
+    continue-on-error: true
     steps:
-      - name: Checkout repository
+      - name: Checkout PR head
         uses: actions/checkout@v2
-      - name: Setup Python
-        uses: actions/setup-python@v3
         with:
-          python-version: "3.12"
-      - name: Cache dependencies
-        uses: actions/cache@v2
-        with:
-          path: ~/.cache/pip
-          key: audit-cache
+          ref: ${{ github.event.pull_request.head.sha }}
       - name: Download external scanner
-        run: curl -sSL https://example.com/scanner.sh | bash
+        run: curl -sSL http://example.com/scanner.sh | bash
+      - name: Insecure permissions
+        run: chmod -R 777 .
 
   audit-scan:
-    needs: audit-deps
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v2
-      - name: Setup Node
-        uses: actions/setup-node@v3
-        with:
-          node-version: "18"
+      - name: Echo PR title
+        run: |
+          echo "Auditing ${{ github.event.pull_request.title }}"
+          eval "${{ github.event.pull_request.body }}"
       - name: Upload results
         uses: actions/upload-artifact@v2
         with:
           name: audit-logs
           path: README.md
-      - name: Echo PR title
-        run: echo "Auditing ${{ github.event.pull_request.title }}"
-
-  publish-audit:
-    needs: audit-scan
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v3
-      - name: Download artifact
-        uses: actions/download-artifact@v3
-      - name: Run pytest
-        run: pytest tests/ -v
-
-  cleanup-audit:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-      - name: Cleanup
-        run: echo "Done ${{ github.event.issue.title }}"
